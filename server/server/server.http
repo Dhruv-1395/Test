@@ -1,0 +1,67 @@
+@host = http://localhost:5000
+@contentType = application/json
+
+### Health
+GET {{host}}/health
+
+### Products - filtered, sorted, paginated
+GET {{host}}/api/products?pageNumber=1&pageSize=10&search=iPhone&categoryId=1&minPrice=10000&maxPrice=100000&inStock=true&sortBy=price&sortOrder=asc
+Accept: {{contentType}}
+
+### Product by id
+GET {{host}}/api/products/1
+Accept: {{contentType}}
+
+### Create product
+POST {{host}}/api/products
+Content-Type: {{contentType}}
+
+{
+  "name": "iPhone 15",
+  "description": "Apple smartphone",
+  "price": 79999,
+  "stockQuantity": 20,
+  "categoryIds": [1]
+}
+
+### Update product
+PUT {{host}}/api/products/1
+Content-Type: {{contentType}}
+
+{
+  "name": "iPhone 15 Pro",
+  "description": "Apple smartphone",
+  "price": 89999,
+  "stockQuantity": 15,
+  "categoryIds": [1]
+}
+
+### Delete product
+DELETE {{host}}/api/products/1
+
+### Categories
+GET {{host}}/api/categories
+Accept: {{contentType}}
+
+### Create category
+POST {{host}}/api/categories
+Content-Type: {{contentType}}
+
+{
+  "name": "Electronics",
+  "description": "Devices and accessories"
+}
+
+### Orders - filtered, sorted, paginated
+GET {{host}}/api/orders?pageNumber=1&pageSize=10&customerId=101&minOrderValue=500&maxOrderValue=5000&startDate=2026-01-01&endDate=2026-12-31&sortBy=orderDate&sortOrder=desc
+Accept: {{contentType}}
+
+### Create order
+POST {{host}}/api/orders
+Content-Type: {{contentType}}
+
+{
+  "customerId": 101,
+  "orderValue": 900,
+  "orderDate": "2026-01-05T10:00:00Z"
+}
