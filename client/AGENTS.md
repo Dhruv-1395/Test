@@ -13,8 +13,13 @@ modifying existing code.
     `src/components/common/` for project-level reusable components).
 -   Prefer composing reusable components over duplicating UI code.
 -   Create shared components such as `Input`, `Button`, `Textarea`,
-    `Select`, `Dialog`, and other commonly used UI elements when
+    `Select`, `AppModal`, and other commonly used UI elements when
     appropriate.
+-   Always use `AppModal` (`src/components/common/AppModal.tsx`) across
+    the entire application wherever a modal or dialog is needed. Do not
+    use raw `Dialog` directly in feature views; `AppModal` renders as a
+    centered `Dialog` on desktop screens and as a bottom-anchored
+    `Drawer` on mobile screens.
 -   Reusable components must support consistent styling, clear
     TypeScript props, and accessible behavior.
 -   The shared `Button` component must support these variants:
@@ -38,7 +43,8 @@ Organize feature modules (such as `product`, `orders`, and `categories`)
 under `src/view/`.
 
 Each module must have a folder under `src/view/<module-name>/` and
-contain exactly these three main files:
+contain these three main files (plus an optional `components/` subfolder
+when splitting UI sections into smaller components):
 
 1.  `<module-name>.tsx` --- contains the module's UI/presentation.
 2.  `use<ModuleName>.controller.ts` --- a custom React hook that
@@ -65,7 +71,7 @@ src/
 │       ├── categories.tsx
 │       ├── useCategories.controller.ts
 │       └── index.ts
-├── services/                 # API service functions
+├── queries/                  # TanStack Query hooks (useQuery / useMutation)
 ├── schemas/                  # validation schemas
 ├── types/                    # shared TypeScript types
 ├── hooks/                    # shared hooks (not module-specific)
@@ -84,6 +90,12 @@ src/
 -   Use reusable components from `src/components/`.
 -   Keep the UI readable and split into smaller reusable components when
     appropriate.
+-   **Max File Length (150 lines):** Keep every `.tsx` and view-related
+    file at or under **150 lines**. Whenever a `.tsx` file exceeds 150
+    lines, break it into smaller, focused components (placed in
+    `src/components/common/` if reusable, or in
+    `src/view/<module-name>/components/` if module-specific). Apply this
+    rule consistently for all new and modified code.
 
 ### `use<ModuleName>.controller.ts` --- Controller Hook
 
@@ -92,8 +104,9 @@ src/
 -   Returns the values, state, and functions required by the UI.
 -   Handles module interactions, event handlers, loading/error state,
     and API orchestration as appropriate.
--   Use service files for API calls rather than embedding raw Axios
-    requests throughout the UI.
+-   Use React Query hooks (`src/queries/`) with `apiClient` for all data
+    fetching and mutations rather than embedding raw Axios requests
+    throughout the UI.
 -   Follow React hook rules and use TypeScript types.
 
 ### `index.ts` --- Export
@@ -114,7 +127,13 @@ export { default } from "./product";
 -   Keep module-specific code inside its module folder.
 -   Keep shared logic in shared hooks, utilities, components, or
     services.
--   Avoid duplicated code and overly large components.
+-   Manage all forms with `react-hook-form` through the centralized
+    `useAppForm` hook (`src/hooks/useAppForm.ts`), using Zod schemas in
+    `src/schemas/` and `submitWithHandling` / `applyServerError` so
+    client-side and server-side validation errors are handled
+    consistently.
+-   Avoid duplicated code and overly large components (strictly enforce the
+    150-line maximum for `.tsx` / view files).
 -   Use consistent naming conventions and import paths.
 -   Ensure responsive layouts and accessible UI behavior.
 -   Keep files focused on their defined responsibility.
