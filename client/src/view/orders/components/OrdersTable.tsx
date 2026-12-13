@@ -32,36 +32,50 @@ export interface OrdersTableProps {
 }
 
 export function OrdersTable(props: OrdersTableProps) {
-  const {
-    orders,
-    customerSearch,
-    viewMode,
-    sortBy,
-    sortOrder,
-    totalOrdersCount,
-    page,
-    pageSize,
-    isLoading,
-  } = props;
-
   const columns: DataTableColumn<Order>[] = [
     {
       key: 'id',
       header: 'Order ID',
       sortKey: 'id',
-      render: (o) => (
-        <span className="font-semibold text-slate-900 tabular-nums">#{o.id}</span>
-      ),
+      render: (o) => <span className="font-semibold text-slate-900 tabular-nums">#{o.id}</span>,
     },
     {
       key: 'customerId',
       header: 'Customer ID',
       sortKey: 'customerId',
-      render: (o) => (
-        <StatusBadge tone="indigo" className="tabular-nums">
-          Customer #{o.customerId}
-        </StatusBadge>
-      ),
+      render: (o) => <StatusBadge tone="indigo" className="tabular-nums">Customer #{o.customerId}</StatusBadge>,
+    },
+    {
+      key: 'items',
+      header: 'Products',
+      cellClassName: 'min-w-[200px] max-w-[260px]',
+      render: (o) => {
+        if (!o.items || o.items.length === 0) {
+          return <span className="text-xs text-slate-400">—</span>;
+        }
+        const visibleItems = o.items.slice(0, 2);
+        return (
+          <div className="flex flex-col items-start gap-1">
+            {visibleItems.map((item) => (
+              <div key={item.id ?? item.productId} className="flex items-center gap-1.5 text-xs">
+                <span className="truncate font-medium text-slate-800">{item.productName}</span>
+                <StatusBadge tone="slate" className="px-1.5 py-0 text-[11px] tabular-nums">
+                  × {item.quantity}
+                </StatusBadge>
+              </div>
+            ))}
+            {o.items.length > 2 ? (
+              <button
+                type="button"
+                onClick={() => props.onView(o)}
+                className="cursor-pointer text-xs font-medium text-[#3b28cc] hover:underline"
+              >
+                Show all products ({o.items.length})
+              </button>
+            ) : null}
+          </div>
+        );
+      },
     },
     {
       key: 'orderValue',
@@ -96,30 +110,28 @@ export function OrdersTable(props: OrdersTableProps) {
 
   return (
     <DataTable
-      data={orders}
+      data={props.orders}
       columns={columns}
       getRowKey={(o) => String(o.id)}
-      searchValue={customerSearch}
+      searchValue={props.customerSearch}
       onSearchChange={props.onSearchChange}
       searchPlaceholder="Filter by customer ID..."
-      sortBy={sortBy}
-      sortOrder={sortOrder}
+      sortBy={props.sortBy}
+      sortOrder={props.sortOrder}
       onSortChange={props.onSortChange}
-      totalCount={totalOrdersCount}
-      totalLabel={`${totalOrdersCount} orders total`}
-      page={page}
-      pageSize={pageSize}
+      totalCount={props.totalOrdersCount}
+      totalLabel={`${props.totalOrdersCount} orders total`}
+      page={props.page}
+      pageSize={props.pageSize}
       onPageChange={props.onPageChange}
       onPageSizeChange={props.onPageSizeChange}
-      isLoading={isLoading}
+      isLoading={props.isLoading}
       emptyTitle="No matching orders"
       emptyDescription="Try adjusting your customer filter or create a new order."
       toolbarExtras={
         <Select
-          value={viewMode}
-          onValueChange={(val) =>
-            props.onViewModeChange(val as 'all' | 'unique')
-          }
+          value={props.viewMode}
+          onValueChange={(val) => props.onViewModeChange(val as 'all' | 'unique')}
           options={VIEW_MODE_OPTIONS}
           triggerClassName="w-48"
         />

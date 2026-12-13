@@ -12,13 +12,16 @@ public class ProductService : IProductService
 {
     private readonly IProductRepository _productRepository;
     private readonly ICategoryRepository _categoryRepository;
+    private readonly IOrderRepository _orderRepository;
 
     public ProductService(
         IProductRepository productRepository,
-        ICategoryRepository categoryRepository)
+        ICategoryRepository categoryRepository,
+        IOrderRepository orderRepository)
     {
         _productRepository = productRepository;
         _categoryRepository = categoryRepository;
+        _orderRepository = orderRepository;
     }
 
     public async Task<PagedResult<ProductResponseDto>> GetProductsAsync(
@@ -166,6 +169,12 @@ public class ProductService : IProductService
         if (product is null)
         {
             throw new NotFoundException($"Product with ID {id} was not found.");
+        }
+
+        if (await _orderRepository.HasProductAsync(id, cancellationToken))
+        {
+            throw new ConflictException(
+                $"Product with ID {id} cannot be deleted because it is used in one or more orders.");
         }
 
         _productRepository.Remove(product);

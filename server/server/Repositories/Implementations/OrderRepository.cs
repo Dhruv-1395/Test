@@ -23,7 +23,9 @@ public class OrderRepository : IOrderRepository
         var pageNumber = query.PageNumber < 1 ? 1 : query.PageNumber;
         var pageSize = query.PageSize is < 1 or > 100 ? 10 : query.PageSize;
 
-        IQueryable<Order> orders = _context.Orders.AsNoTracking();
+        IQueryable<Order> orders = _context.Orders
+            .AsNoTracking()
+            .Include(order => order.Items);
 
         if (query.CustomerId.HasValue)
         {
@@ -78,7 +80,8 @@ public class OrderRepository : IOrderRepository
         bool asNoTracking = true,
         CancellationToken cancellationToken = default)
     {
-        IQueryable<Order> query = _context.Orders;
+        IQueryable<Order> query = _context.Orders
+            .Include(order => order.Items);
 
         if (asNoTracking)
         {
@@ -95,6 +98,7 @@ public class OrderRepository : IOrderRepository
     {
         return await _context.Orders
             .AsNoTracking()
+            .Include(order => order.Items)
             .OrderByDescending(order => order.OrderDate)
             .ThenByDescending(order => order.Id)
             .ToListAsync(cancellationToken);
@@ -110,6 +114,30 @@ public class OrderRepository : IOrderRepository
     public void Update(Order order)
     {
         _context.Orders.Update(order);
+    }
+
+    public void ReplaceItems(Order order, IReadOnlyList<OrderItem> items)
+    {
+        foreach (var existing in order.Items.ToList())
+        {
+            order.Items.Remove(existing);
+        }
+
+        foreach (var item in items)
+        {
+            order.Items.Add(item);
+        }
+    }
+
+    public Task<bool> HasProductAsync(
+        int productId,
+        CancellationToken cancellationToken = default)
+    {
+        return _context.OrderItems
+            .AsNoTracking()
+            .AnyAsync(
+                item => item.ProductId == productId,
+                cancellationToken);
     }
 
     public void Remove(Order order)

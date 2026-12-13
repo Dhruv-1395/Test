@@ -11,10 +11,14 @@ namespace server.Services.Implementations;
 public class OrderService : IOrderService
 {
     private readonly IOrderRepository _orderRepository;
+    private readonly IProductRepository _productRepository;
 
-    public OrderService(IOrderRepository orderRepository)
+    public OrderService(
+        IOrderRepository orderRepository,
+        IProductRepository productRepository)
     {
         _orderRepository = orderRepository;
+        _productRepository = productRepository;
     }
 
     public async Task<PagedResult<OrderResponseDto>> GetOrdersAsync(
@@ -70,12 +74,20 @@ public class OrderService : IOrderService
         OrderCreateDto dto,
         CancellationToken cancellationToken = default)
     {
+        var items = await BuildItemsAsync(dto.Items, cancellationToken);
+
         var order = new Order
         {
             CustomerId = dto.CustomerId,
-            OrderValue = dto.OrderValue,
-            OrderDate = dto.OrderDate.AsUtc()
+            OrderDate = dto.OrderDate.AsUtc(),
+            OrderValue = items.Sum(item => item.UnitPrice * item.Quantity)
         };
+
+        foreach (var item in items)
+        {
+            item.Order = order;
+            order.Items.Add(item);
+        }
 
         await _orderRepository.AddAsync(order, cancellationToken);
         await _orderRepository.SaveChangesAsync(cancellationToken);
@@ -96,9 +108,13 @@ public class OrderService : IOrderService
             throw new NotFoundException($"Order with ID {id} was not found.");
         }
 
+        var items = await BuildItemsAsync(dto.Items, cancellationToken);
+
         order.CustomerId = dto.CustomerId;
-        order.OrderValue = dto.OrderValue;
+        order.OrderValue = items.Sum(item => item.UnitPrice * item.Quantity);
         order.OrderDate = dto.OrderDate.AsUtc();
+
+        _orderRepository.ReplaceItems(order, items);
 
         await _orderRepository.SaveChangesAsync(cancellationToken);
 
@@ -119,6 +135,58 @@ public class OrderService : IOrderService
 
         _orderRepository.Remove(order);
         await _orderRepository.SaveChangesAsync(cancellationToken);
+    }
+
+    /// <summary>
+    /// Resolves the selected products and snapshots their current name and price
+    /// into order lines. The client never supplies prices or the order total.
+    /// </summary>
+    private async Task<IReadOnlyList<OrderItem>> BuildItemsAsync(
+        IReadOnlyList<OrderItemCreateDto>? requestedItems,
+        CancellationToken cancellationToken)
+    {
+        if (requestedItems is null || requestedItems.Count == 0)
+        {
+            throw new ValidationAppException(
+                "Items",
+                "At least one product must be selected.");
+        }
+
+        var productIds = requestedItems
+            .Select(item => item.ProductId)
+            .Distinct()
+            .ToArray();
+
+        var products = await _productRepository
+            .GetByIdsAsync(productIds, asNoTracking: true, cancellationToken);
+
+        var productsById = products.ToDictionary(product => product.Id);
+
+        var missingIds = productIds
+            .Where(productId => !productsById.ContainsKey(productId))
+            .ToList();
+
+        if (missingIds.Count > 0)
+        {
+            throw new ValidationAppException(
+                "Items",
+                $"The following product IDs do not exist: {string.Join(", ", missingIds)}.");
+        }
+
+        return requestedItems
+            .Select(requestedItem =>
+            {
+                var product = productsById[requestedItem.ProductId];
+
+                return new OrderItem
+                {
+                    ProductId = product.Id,
+                    ProductName = product.Name,
+                    Quantity = requestedItem.Quantity,
+                    UnitPrice = product.Price
+                };
+            })
+            .ToList();
     }
 
     /// <summary>

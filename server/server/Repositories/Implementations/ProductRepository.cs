@@ -105,6 +105,28 @@ public class ProductRepository : IProductRepository
             .AnyAsync(product => product.Id == id, cancellationToken);
     }
 
+    public async Task<IReadOnlyList<Product>> GetByIdsAsync(
+        IReadOnlyCollection<int> ids,
+        bool asNoTracking = true,
+        CancellationToken cancellationToken = default)
+    {
+        if (ids.Count == 0)
+        {
+            return Array.Empty<Product>();
+        }
+
+        IQueryable<Product> query = _context.Products;
+
+        if (asNoTracking)
+        {
+            query = query.AsNoTracking();
+        }
+
+        return await query
+            .Where(product => ids.Contains(product.Id))
+            .ToListAsync(cancellationToken);
+    }
+
     public Task AddAsync(
         Product product,
         CancellationToken cancellationToken = default)

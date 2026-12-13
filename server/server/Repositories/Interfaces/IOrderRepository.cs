@@ -29,6 +29,20 @@ public interface IOrderRepository
 
     void Update(Order order);
 
+    /// <summary>
+    /// Replaces an order's product lines with <paramref name="items"/>. EF Core
+    /// deletes the removed lines (cascade) and inserts the new ones on save.
+    /// </summary>
+    void ReplaceItems(Order order, IReadOnlyList<OrderItem> items);
+
+    /// <summary>
+    /// Returns true when at least one order line references the product.
+    /// Used to block deleting products that are part of order history.
+    /// </summary>
+    Task<bool> HasProductAsync(
+        int productId,
+        CancellationToken cancellationToken = default);
+
     void Remove(Order order);
 
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);

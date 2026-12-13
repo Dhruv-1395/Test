@@ -19,6 +19,15 @@ public interface IProductRepository
         bool asNoTracking = true,
         CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// Returns all products whose IDs are in <paramref name="ids"/>. Used when
+    /// building order items so prices can be read in a single query.
+    /// </summary>
+    Task<IReadOnlyList<Product>> GetByIdsAsync(
+        IReadOnlyCollection<int> ids,
+        bool asNoTracking = true,
+        CancellationToken cancellationToken = default);
+
     Task<bool> ExistsAsync(int id, CancellationToken cancellationToken = default);
 
     Task AddAsync(Product product, CancellationToken cancellationToken = default);

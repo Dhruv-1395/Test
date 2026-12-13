@@ -10,4 +10,7 @@ public class OrderResponseDto
     public decimal OrderValue { get; set; }
 
     public DateTime OrderDate { get; set; }
+
+    public IReadOnlyList<OrderItemResponseDto> Items { get; set; }
+        = Array.Empty<OrderItemResponseDto>();
 }

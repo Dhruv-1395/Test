@@ -4,7 +4,7 @@ import type { SortDirection } from '@/components/common/SortableHeader';
 import { StatusBadge, type BadgeTone } from '@/components/common/StatusBadge';
 import { TableRowActions } from '@/components/common/TableRowActions';
 import { TableSortControl } from '@/components/common/TableSortControl';
-import { formatCurrency } from '@/lib/utils';
+import { formatCurrency,formatDate } from '@/lib/utils';
 import type { Category } from '@/types/category.types';
 import type { Product, ProductSortField } from '@/types/product.types';
 
@@ -97,6 +97,13 @@ export function ProductsTable(props: ProductsTableProps) {
         </div>
       ),
     },
+    {
+          key: 'createdAt',
+          header: 'Created',
+          sortKey: 'createdAt',
+          cellClassName: 'text-xs text-slate-500 whitespace-nowrap',
+          render: (p) => formatDate(p.createdAt),
+        },
     {
       key: 'actions',
       header: 'Actions',

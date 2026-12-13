@@ -9,6 +9,7 @@ import {
   useUniqueOrdersQuery,
   useUpdateOrderMutation,
 } from '@/queries/order.queries';
+import { useProductsQuery } from '@/queries/product.queries';
 import { orderSchema, type OrderFormValues } from '@/schemas/order.schema';
 import { DEFAULT_PAGE_SIZE } from '@/types/dashboard.types';
 import type { Order, OrderSortField } from '@/types/order.types';
@@ -19,9 +20,17 @@ function todayDateInput(): string {
 
 const EMPTY_ORDER_FORM: OrderFormValues = {
   customerId: 1,
-  orderValue: 0,
   orderDate: todayDateInput(),
+  items: [],
 };
+
+export interface SelectedOrderLine {
+  productId: number;
+  productName: string;
+  unitPrice: number;
+  quantity: number;
+  lineTotal: number;
+}
 
 export function useOrdersController() {
   const [customerSearch, setCustomerSearch] = useState('');
@@ -38,11 +47,12 @@ export function useOrdersController() {
   const [deletingOrder, setDeletingOrder] = useState<Order | null>(null);
   const [deleteError, setDeleteError] = useState<string | null>(null);
 
+  const [draftProductId, setDraftProductId] = useState<string>('');
+  const [draftQuantity, setDraftQuantity] = useState<string>('1');
+
   const parsedCustomerId = useMemo(() => {
     const trimmed = debouncedCustomerSearch.trim();
-    if (!trimmed) {
-      return undefined;
-    }
+    if (!trimmed) return undefined;
     const num = Number(trimmed);
     return Number.isInteger(num) && num > 0 ? num : undefined;
   }, [debouncedCustomerSearch]);
@@ -58,6 +68,12 @@ export function useOrdersController() {
     viewMode === 'all',
   );
   const uniqueOrdersQuery = useUniqueOrdersQuery(viewMode === 'unique');
+  const productsQuery = useProductsQuery({
+    pageNumber: 1,
+    pageSize: 100,
+    sortBy: 'name',
+    sortOrder: 'asc',
+  });
 
   const createMutation = useCreateOrderMutation();
   const updateMutation = useUpdateOrderMutation();
@@ -67,6 +83,14 @@ export function useOrdersController() {
     schema: orderSchema,
     defaultValues: EMPTY_ORDER_FORM,
   });
+
+  const catalogProducts = useMemo(
+    () => productsQuery.data?.data ?? [],
+    [productsQuery.data],
+  );
+
+  const activeDraftProductId =
+    draftProductId || (catalogProducts[0] ? String(catalogProducts[0].id) : '');
 
   const uniqueSorted = useMemo(() => {
     const list = uniqueOrdersQuery.data ?? [];
@@ -128,18 +152,101 @@ export function useOrdersController() {
   const openCreateModal = useCallback(() => {
     setEditingOrder(null);
     form.resetForm({ ...EMPTY_ORDER_FORM, orderDate: todayDateInput() });
+    setDraftQuantity('1');
+    if (catalogProducts[0]) {
+      setDraftProductId(String(catalogProducts[0].id));
+    }
     setIsFormOpen(true);
-  }, [form]);
+  }, [catalogProducts, form]);
 
   const openEditModal = useCallback(
     (order: Order) => {
       setEditingOrder(order);
       form.resetForm({
         customerId: order.customerId,
-        orderValue: order.orderValue,
         orderDate: order.orderDate.slice(0, 10),
+        items: order.items.map((item) => ({
+          productId: item.productId,
+          quantity: item.quantity,
+        })),
       });
+      setDraftQuantity('1');
+      if (catalogProducts[0]) {
+        setDraftProductId(String(catalogProducts[0].id));
+      }
       setIsFormOpen(true);
+    },
+    [catalogProducts, form],
+  );
+
+  const formItems = form.watch('items');
+
+  const selectedLines: SelectedOrderLine[] = useMemo(() => {
+    return formItems.map((item) => {
+      const catalogMatch = catalogProducts.find((p) => p.id === item.productId);
+      const snapshotMatch = editingOrder?.items.find(
+        (i) => i.productId === item.productId,
+      );
+      const unitPrice = catalogMatch?.price ?? snapshotMatch?.unitPrice ?? 0;
+      const productName =
+        catalogMatch?.name ??
+        snapshotMatch?.productName ??
+        `Product #${item.productId}`;
+      return {
+        productId: item.productId,
+        productName,
+        unitPrice,
+        quantity: item.quantity,
+        lineTotal: unitPrice * item.quantity,
+      };
+    });
+  }, [catalogProducts, editingOrder, formItems]);
+
+  const estimatedTotal = useMemo(
+    () => selectedLines.reduce((sum, line) => sum + line.lineTotal, 0),
+    [selectedLines],
+  );
+
+  const addDraftItem = useCallback(() => {
+    const productId = Number(activeDraftProductId);
+    const quantity = Math.max(1, Math.floor(Number(draftQuantity) || 1));
+    if (!Number.isInteger(productId) || productId <= 0) {
+      return;
+    }
+
+    const current = form.getValues('items');
+    const exists = current.some((i) => i.productId === productId);
+    const next = exists
+      ? current.map((i) =>
+          i.productId === productId
+            ? { ...i, quantity: i.quantity + quantity }
+            : i,
+        )
+      : [...current, { productId, quantity }];
+
+    form.setValue('items', next, { shouldValidate: true, shouldDirty: true });
+    setDraftQuantity('1');
+  }, [activeDraftProductId, draftQuantity, form]);
+
+  const updateItemQuantity = useCallback(
+    (productId: number, nextQuantity: number) => {
+      const safeQty = Math.max(1, Math.floor(nextQuantity || 1));
+      const next = form
+        .getValues('items')
+        .map((item) =>
+          item.productId === productId ? { ...item, quantity: safeQty } : item,
+        );
+      form.setValue('items', next, { shouldValidate: true, shouldDirty: true });
+    },
+    [form],
+  );
+
+  const removeFormItem = useCallback(
+    (productId: number) => {
+      const next = form
+        .getValues('items')
+        .filter((item) => item.productId !== productId);
+      form.setValue('items', next, { shouldValidate: true, shouldDirty: true });
     },
     [form],
   );
@@ -147,8 +254,8 @@ export function useOrdersController() {
   const handleSubmitForm = form.submitWithHandling(async (values) => {
     const payload = {
       customerId: values.customerId,
-      orderValue: values.orderValue,
       orderDate: new Date(`${values.orderDate}T00:00:00Z`).toISOString(),
+      items: values.items,
     };
 
     if (editingOrder) {
@@ -160,9 +267,7 @@ export function useOrdersController() {
   });
 
   const confirmDelete = useCallback(async () => {
-    if (!deletingOrder) {
-      return;
-    }
+    if (!deletingOrder) return;
     setDeleteError(null);
     try {
       await deleteMutation.mutateAsync(deletingOrder.id);
@@ -180,6 +285,7 @@ export function useOrdersController() {
 
   return {
     orders: displayedOrders,
+    catalogProducts,
     totalOrdersCount,
     isLoading,
     isDeleting: deleteMutation.isPending,
@@ -196,10 +302,16 @@ export function useOrdersController() {
     isFormOpen,
     editingOrder,
     form,
+    selectedLines,
+    estimatedTotal,
+    draftProductId: activeDraftProductId,
+    draftQuantity,
     deletingOrder,
     setPage,
     setSelectedOrder,
     setIsFormOpen,
+    setDraftProductId,
+    setDraftQuantity,
     setDeletingOrder,
     handleSearchChange,
     handleViewModeChange,
@@ -207,6 +319,9 @@ export function useOrdersController() {
     handlePageSizeChange,
     openCreateModal,
     openEditModal,
+    addDraftItem,
+    updateItemQuantity,
+    removeFormItem,
     handleSubmitForm,
     confirmDelete,
   };

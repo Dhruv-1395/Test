@@ -1,14 +1,29 @@
+export interface OrderItem {
+  id: number;
+  productId: number;
+  productName: string;
+  quantity: number;
+  unitPrice: number;
+  lineTotal: number;
+}
+
 export interface Order {
   id: number;
   customerId: number;
   orderValue: number;
   orderDate: string;
+  items: OrderItem[];
+}
+
+export interface OrderItemPayload {
+  productId: number;
+  quantity: number;
 }
 
 export interface OrderPayload {
   customerId: number;
-  orderValue: number;
   orderDate: string;
+  items: OrderItemPayload[];
 }
 
 export type OrderSortField = 'id' | 'customerId' | 'orderValue' | 'orderDate';

@@ -18,6 +18,8 @@ public class ApplicationDbContext : DbContext
 
     public DbSet<Order> Orders => Set<Order>();
 
+    public DbSet<OrderItem> OrderItems => Set<OrderItem>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
@@ -26,6 +28,7 @@ public class ApplicationDbContext : DbContext
         ConfigureCategory(modelBuilder);
         ConfigureProductCategory(modelBuilder);
         ConfigureOrder(modelBuilder);
+        ConfigureOrderItem(modelBuilder);
     }
 
     private static void ConfigureProduct(ModelBuilder modelBuilder)
@@ -97,5 +100,34 @@ public class ApplicationDbContext : DbContext
 
         // Supports date range filtering and sorting.
         order.HasIndex(o => o.OrderDate);
+    }
+
+    private static void ConfigureOrderItem(ModelBuilder modelBuilder)
+    {
+        var orderItem = modelBuilder.Entity<OrderItem>();
+
+        orderItem.Property(item => item.ProductName)
+            .IsRequired()
+            .HasMaxLength(100);
+
+        orderItem.Property(item => item.UnitPrice)
+            .HasPrecision(18, 2);
+
+        // Order items die with their order.
+        orderItem
+            .HasOne(item => item.Order)
+            .WithMany(order => order.Items)
+            .HasForeignKey(item => item.OrderId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        // Keep order history: a product referenced by an order cannot be removed.
+        orderItem
+            .HasOne<Product>()
+            .WithMany()
+            .HasForeignKey(item => item.ProductId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        orderItem.HasIndex(item => item.OrderId);
+        orderItem.HasIndex(item => item.ProductId);
     }
 }

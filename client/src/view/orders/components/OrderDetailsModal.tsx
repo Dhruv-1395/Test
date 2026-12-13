@@ -18,9 +18,9 @@ export function OrderDetailsModal({ order, onClose }: OrderDetailsModalProps) {
           onClose();
         }
       }}
-      title={order ? `Order #${order.id}` : 'Order Details'}
+      title={order ? `Order #${order.id} — Products` : 'Order Products'}
       description={
-        order ? `Order Date: ${formatDate(order.orderDate)}` : undefined
+        order ? `Placed on ${formatDate(order.orderDate)}` : undefined
       }
       footer={
         <Button variant="secondary" onClick={onClose}>
@@ -37,20 +37,47 @@ export function OrderDetailsModal({ order, onClose }: OrderDetailsModalProps) {
                 #{order.customerId}
               </div>
             </div>
-            <StatusBadge tone="indigo">Order #{order.id}</StatusBadge>
+            <StatusBadge tone="indigo">
+              {order.items.length} product{order.items.length === 1 ? '' : 's'}
+            </StatusBadge>
           </div>
 
-          <div className="flex items-center justify-between rounded-lg border border-slate-200 px-3.5 py-3">
-            <span className="text-slate-600">Order Value (INR)</span>
-            <span className="text-base font-bold tabular-nums text-slate-900">
+          <div className="space-y-2">
+            <div className="text-xs font-medium text-slate-500">
+              All Order Items
+            </div>
+            {order.items.length === 0 ? (
+              <div className="rounded-lg border border-slate-200 px-3.5 py-4 text-center text-xs text-slate-500">
+                No product items recorded for this order.
+              </div>
+            ) : (
+              <div className="divide-y divide-slate-100 rounded-lg border border-slate-200">
+                {order.items.map((item) => (
+                  <div
+                    key={item.id ?? item.productId}
+                    className="flex items-center justify-between gap-3 px-3.5 py-2.5"
+                  >
+                    <div className="min-w-0">
+                      <div className="truncate font-medium text-slate-800">
+                        {item.productName}
+                      </div>
+                      <div className="text-xs text-slate-500">
+                        {item.quantity} × {formatCurrency(item.unitPrice)}
+                      </div>
+                    </div>
+                    <div className="shrink-0 font-semibold tabular-nums text-slate-900">
+                      {formatCurrency(item.lineTotal)}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          <div className="flex items-center justify-between border-t border-slate-200 pt-3 font-semibold text-slate-900">
+            <span>Order Value (INR)</span>
+            <span className="tabular-nums">
               {formatCurrency(order.orderValue)}
-            </span>
-          </div>
-
-          <div className="flex items-center justify-between rounded-lg border border-slate-200 px-3.5 py-3">
-            <span className="text-slate-600">Order Date</span>
-            <span className="font-medium text-slate-800">
-              {formatDate(order.orderDate)}
             </span>
           </div>
         </div>

@@ -56,7 +56,19 @@ public static class EntityMappings
             Id = order.Id,
             CustomerId = order.CustomerId,
             OrderValue = order.OrderValue,
-            OrderDate = order.OrderDate
+            OrderDate = order.OrderDate,
+            Items = order.Items
+                .OrderBy(item => item.ProductId)
+                .Select(item => new OrderItemResponseDto
+                {
+                    Id = item.Id,
+                    ProductId = item.ProductId,
+                    ProductName = item.ProductName,
+                    Quantity = item.Quantity,
+                    UnitPrice = item.UnitPrice,
+                    LineTotal = item.UnitPrice * item.Quantity
+                })
+                .ToList()
         };
     }
 }

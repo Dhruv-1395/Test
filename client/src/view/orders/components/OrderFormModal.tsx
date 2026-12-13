@@ -5,13 +5,26 @@ import { FormAlert } from '@/components/common/FormAlert';
 import { Input } from '@/components/common/Input';
 import type { UseAppFormReturn } from '@/hooks/useAppForm';
 import type { OrderFormValues } from '@/schemas/order.schema';
+import type { SelectOption } from '@/types/common.types';
 import type { Order } from '@/types/order.types';
+import type { SelectedOrderLine } from '../useOrders.controller';
+import { OrderItemsEditor } from './OrderItemsEditor';
 
 export interface OrderFormModalProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   editingOrder: Order | null;
   form: UseAppFormReturn<OrderFormValues>;
+  productOptions: SelectOption[];
+  draftProductId: string;
+  draftQuantity: string;
+  selectedLines: SelectedOrderLine[];
+  estimatedTotal: number;
+  onDraftProductChange: (productId: string) => void;
+  onDraftQuantityChange: (quantity: string) => void;
+  onAddItem: () => void;
+  onUpdateQuantity: (productId: number, quantity: number) => void;
+  onRemoveItem: (productId: number) => void;
   onSubmit: (event?: BaseSyntheticEvent) => Promise<void>;
 }
 
@@ -20,6 +33,16 @@ export function OrderFormModal({
   onOpenChange,
   editingOrder,
   form,
+  productOptions,
+  draftProductId,
+  draftQuantity,
+  selectedLines,
+  estimatedTotal,
+  onDraftProductChange,
+  onDraftQuantityChange,
+  onAddItem,
+  onUpdateQuantity,
+  onRemoveItem,
   onSubmit,
 }: OrderFormModalProps) {
   const {
@@ -33,7 +56,8 @@ export function OrderFormModal({
       open={open}
       onOpenChange={onOpenChange}
       title={editingOrder ? `Edit Order #${editingOrder.id}` : 'Create Order'}
-      description="Enter customer ID, order value, and order date."
+      description="Select products and quantities; the server computes total order value."
+      size="lg"
       footer={
         <>
           <Button
@@ -62,27 +86,16 @@ export function OrderFormModal({
       >
         <FormAlert message={serverError} />
 
-        <Input
-          label="Customer ID"
-          type="number"
-          min="1"
-          step="1"
-          placeholder="e.g. 101"
-          error={errors.customerId?.message}
-          required
-          {...register('customerId', { valueAsNumber: true })}
-        />
-
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <Input
-            label="Order Value (INR)"
+            label="Customer ID"
             type="number"
-            step="0.01"
-            min="0.01"
-            placeholder="250.00"
-            error={errors.orderValue?.message}
+            min="1"
+            step="1"
+            placeholder="e.g. 101"
+            error={errors.customerId?.message}
             required
-            {...register('orderValue', { valueAsNumber: true })}
+            {...register('customerId', { valueAsNumber: true })}
           />
           <Input
             label="Order Date"
@@ -92,6 +105,20 @@ export function OrderFormModal({
             {...register('orderDate')}
           />
         </div>
+
+        <OrderItemsEditor
+          productOptions={productOptions}
+          draftProductId={draftProductId}
+          draftQuantity={draftQuantity}
+          lines={selectedLines}
+          estimatedTotal={estimatedTotal}
+          error={errors.items?.message}
+          onDraftProductChange={onDraftProductChange}
+          onDraftQuantityChange={onDraftQuantityChange}
+          onAddItem={onAddItem}
+          onUpdateQuantity={onUpdateQuantity}
+          onRemoveItem={onRemoveItem}
+        />
       </form>
     </AppModal>
   );

@@ -2,6 +2,7 @@ import { Plus } from 'lucide-react';
 import { Button } from '@/components/common/Button';
 import { ConfirmDialog } from '@/components/common/ConfirmDialog';
 import { PageHeader } from '@/components/common/PageHeader';
+import { formatCurrency } from '@/lib/utils';
 import { OrderDetailsModal } from './components/OrderDetailsModal';
 import { OrderFormModal } from './components/OrderFormModal';
 import { OrdersTable } from './components/OrdersTable';
@@ -10,6 +11,7 @@ import { useOrdersController } from './useOrders.controller';
 export default function OrdersView() {
   const {
     orders,
+    catalogProducts,
     totalOrdersCount,
     isLoading,
     isDeleting,
@@ -24,10 +26,16 @@ export default function OrdersView() {
     isFormOpen,
     editingOrder,
     form,
+    selectedLines,
+    estimatedTotal,
+    draftProductId,
+    draftQuantity,
     deletingOrder,
     setPage,
     setSelectedOrder,
     setIsFormOpen,
+    setDraftProductId,
+    setDraftQuantity,
     setDeletingOrder,
     handleSearchChange,
     handleViewModeChange,
@@ -35,15 +43,23 @@ export default function OrdersView() {
     handlePageSizeChange,
     openCreateModal,
     openEditModal,
+    addDraftItem,
+    updateItemQuantity,
+    removeFormItem,
     handleSubmitForm,
     confirmDelete,
   } = useOrdersController();
+
+  const productOptions = catalogProducts.map((product) => ({
+    label: `${product.name} (${formatCurrency(product.price)})`,
+    value: String(product.id),
+  }));
 
   return (
     <div className="space-y-5">
       <PageHeader
         title="All Orders"
-        description="Manage customer orders and inspect deduplicated latest orders per customer."
+        description="Manage customer orders, product items, and server-calculated totals."
         actions={
           <Button variant="primary" onClick={openCreateModal}>
             <Plus className="h-4 w-4" />
@@ -88,6 +104,16 @@ export default function OrdersView() {
         onOpenChange={setIsFormOpen}
         editingOrder={editingOrder}
         form={form}
+        productOptions={productOptions}
+        draftProductId={draftProductId}
+        draftQuantity={draftQuantity}
+        selectedLines={selectedLines}
+        estimatedTotal={estimatedTotal}
+        onDraftProductChange={setDraftProductId}
+        onDraftQuantityChange={setDraftQuantity}
+        onAddItem={addDraftItem}
+        onUpdateQuantity={updateItemQuantity}
+        onRemoveItem={removeFormItem}
         onSubmit={handleSubmitForm}
       />
 
